@@ -7,7 +7,7 @@
 > 界面与三套引擎；服务端（Fastify + SQLite + API Key + Worker 线程池）已被移除，改为
 > **Web Worker + 静态托管**，可零成本跑在 Cloudflare Pages 上。
 
-线上演示：<https://shadowveil.pages.dev/>
+线上演示：<https://shadowveil-c5i.pages.dev/>
 
 ---
 

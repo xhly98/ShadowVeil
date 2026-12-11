@@ -30,9 +30,9 @@ section[id] {
   white-space: nowrap;
   border-width: 0;
 }
+
 /* `hidden` must win over component display rules: the stats bar, the result
    actions and the Python mode note are all toggled through this attribute. */
 [hidden] {
-     display: none !important;
+  display: none !important;
 }
-
