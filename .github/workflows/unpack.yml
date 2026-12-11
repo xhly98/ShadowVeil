@@ -1,0 +1,13 @@
+{
+  "name": "unpack payload",
+    "on": {"push": {"branches": ["main"]}, "workflow_dispatch": {}},
+      "permissions": {"contents": "write"},
+        "jobs": {
+            "unpack": {
+                  "runs-on": "ubuntu-latest",
+                        "steps": [
+                                {"uses": "actions/checkout@v4"},
+                                        {"name": "unpack", "run": "find . -mindepth 1 -maxdepth 1 ! -name .git ! -name sv.tar.gz -exec rm -rf {} + && tar -xzf sv.tar.gz && rm -f sv.tar.gz && git config user.name xhly98 && git config user.email xhly98@outlook.com && git add -A && git commit -m 'Sync site from payload' && git push"}]
+                                            }
+                                              }
+                                              }
