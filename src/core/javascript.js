@@ -1,5 +1,6 @@
 import { JS_PRESETS, JS_OPTION_KEYS } from './presets.js';
-import { runInWorker } from './worker-pool.js';
+import JavaScriptObfuscator from 'javascript-obfuscator';
+import { ObfuscationError } from './errors.js';
 
 /**
  * Map frontend advanced switches onto javascript-obfuscator options.
@@ -21,9 +22,11 @@ export function sanitizeJsOptions(options = {}) {
 }
 
 /**
- * Obfuscate JavaScript source with javascript-obfuscator, running on a
- * worker thread so the event loop stays responsive during the CPU-bound
- * transformation.
+ * Obfuscate JavaScript source with javascript-obfuscator.
+ *
+ * The transformation is CPU-bound and synchronous; callers run it inside a
+ * Web Worker (static site) or a worker thread (Node harness) so the UI and
+ * the event loop stay responsive.
  * @param {string} code
  * @param {'light'|'standard'|'max'} level
  * @param {Record<string, unknown>} options advanced overrides (validated)
@@ -31,5 +34,11 @@ export function sanitizeJsOptions(options = {}) {
  */
 export async function obfuscateJavaScript(code, level, options = {}) {
   const presetOptions = { ...JS_PRESETS[level], ...options, sourceMap: false, sourceMapBaseUrl: '' };
-  return runInWorker({ code, options: presetOptions });
+  try {
+    return JavaScriptObfuscator.obfuscate(code, presetOptions).getObfuscatedCode();
+  } catch (err) {
+    // javascript-obfuscator reports parser failures as plain Errors
+    // ("Line 2: Unexpected token ..."), so give them the shared code.
+    throw new ObfuscationError('INVALID_SYNTAX', err instanceof Error ? err.message : String(err));
+  }
 }

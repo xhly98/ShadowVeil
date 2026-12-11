@@ -1,250 +1,119 @@
 # ShadowVeil
 
-**让代码隐入暗影** —— 一个生产级、开源的在线代码混淆平台（多语言 + 开放 API）。
+**让代码隐入暗影** —— 纯浏览器端的在线代码混淆平台：JavaScript / Python / Shell 三语言，双栏编辑器，
+所有混淆都在你的浏览器里完成，源码不上传、不落盘，站点本身只是一堆静态文件。
 
-粘贴 JavaScript / Python / Shell，毫秒级获得混淆结果，可复制、可下载、可对比；同时提供带 API Key 的 RESTful 接口供程序调用。
+> 本项目 fork 自 [eooce/ShadowVeil](https://github.com/eooce/ShadowVeil)（MIT 协议），保留原作者署名、
+> 界面与三套引擎；服务端（Fastify + SQLite + API Key + Worker 线程池）已被移除，改为
+> **Web Worker + 静态托管**，可零成本跑在 Cloudflare Pages 上。
 
-> 视觉风格：深空霓虹 + 玻璃拟态 + 极光渐变。原生 HTML + TailwindCSS + Monaco Editor。
-
+线上演示：<https://shadowveil.pages.dev/>
 
 ---
 
-## ✨ 功能特性
+## 为什么改成纯浏览器端
 
-- **多页面站点**：混淆器（首页）/ API 文档 / 定价 / 关于，各自独立页面
-- **三语言混淆引擎**
-  - **JavaScript**：基于 `javascript-obfuscator`，三级强度（轻 / 中 / 高，默认中），在 worker 线程中执行，不阻塞事件循环
-  - **Python**：两级 —— 轻为仅压缩打包（zlib + base64 自解压外壳，源码不改写，兼容性最好）；高为自研词法分析器混淆后套多层自解压外壳，运行效果与原代码一致
-  - **Shell**：两级 —— 默认 base64 管道执行；高为 bashfuscator 风格多层变换（base64 + tr 字符替换 + 八进制 printf + 变量拼接）
-- **大工作区**：Monaco 双栏编辑器（可拖拽分栏、首屏即达）、语言分段控件、按语言动态显示的等级滑块、Ctrl/Cmd + Enter 快捷键
-- **结果操作**：复制 / 下载 / 全屏 / 清空，彩色统计徽章（原始大小 → 混淆后大小、压缩率、耗时）
-- **开放 API**：见下方 [API 使用示例](#-api-使用示例)
-- **API Key 管理**：邮箱即刻换 Key，页面内显隐切换与复制，`/keys/me` 查询用量
-- **分享配置**：语言与等级变化时自动写入 URL query（如 `?lang=shell&level=high`）
-- **细节**：明暗双主题（默认暗）、`prefers-reduced-motion` 支持、8px 自定义滚动条、全键盘焦点可见描边、Toast 通知（绝不使用 `alert`）
+原版把混淆放在 Node 服务端的 `worker_threads` 里跑。搬到 Cloudflare Pages/Workers 时这条路走不通：
+免费版单次请求的 CPU 时间上限只有 10ms，而 `javascript-obfuscator` 在 `standard` / `max` 档
+通常要 50–300ms，一定触发 Error 1102。
 
-## 🐳 Docker 部署
+于是整个引擎被搬进浏览器的 Web Worker：
 
-镜像基于 `node:24-alpine` 多阶段构建（native 依赖在构建阶段编译，运行镜像精简、以非 root 用户运行），每次推送 main 分支时 GitHub Actions 会自动构建 `linux/amd64` 与 `linux/arm64` 双平台镜像并发布到 GHCR。
+| | 原版 | 本版 |
+|---|---|---|
+| 运行位置 | Node 服务端 worker 线程 | 浏览器 Web Worker |
+| 源码去向 | POST 到 `/api/v1/obfuscate` | 不出本机，无任何请求 |
+| 存储 | SQLite（Key / 用量） | 无 |
+| 限流 | 匿名 10 次/分钟、Key 100 次/分钟 | 无限制 |
+| 部署 | Docker + 进程常驻 | 静态文件，Pages / 任意 CDN |
+| 成本 | 需要一台服务器 | ¥0 |
 
-```bash
-# 使用官方镜像
-docker run -d --name shadowveil -p 3000:3000 -v shadowveil-data:/app/data ghcr.io/eooce/shadowveil:latest
+改造中唯一需要小心的是**输出必须与原版逐字节一致**，所以：
+Python 的 `zlib.deflateSync` 换成等价的 `pako.deflate`（同样是 zlib 包装格式，
+Python 端仍可用 `zlib.decompress(base64.b64decode(...))` 解开）；
+Shell 的 `Buffer` 换成 `TextEncoder` + 手写 Base64；`setImmediate` 换成 `setTimeout`。
 
-# 本地构建
-docker build -t shadowveil .
-docker run -d --name shadowveil -p 3000:3000 -v shadowveil-data:/app/data shadowveil
-```
+## 三套引擎
 
-SQLite 数据库存放在 `/app/data`，通过卷挂载持久化。
+| 语言 | 等级 | 做法 |
+|---|---|---|
+| JavaScript | `light` / `standard`（默认） / `max` | `javascript-obfuscator` 三档预设：压缩+十六进制标识符 / 字符串数组加密+控制流扁平化 / 全量混淆（含 `debugProtection`、关闭 console 输出） |
+| Python | `light` / `high`（默认） | 自研 Python 词法分析器 → 变量重命名、字符串 base64 加密、整数改写、注释剥离，再套 1~2 层 zlib+base64 自解压外壳 |
+| Shell | `base64`（默认） / `high` | `echo "<b64>" \| base64 -d \| bash`，或 bashfuscator 风格的多层变换（base64 + ROT13 + 八进制 printf + 变量拼接） |
 
-## 🚀 本地启动
+引擎只做词法与编码级变换，**从不执行**用户代码。
 
-要求：Node.js 20+，无其他依赖（单进程运行，无 pm2 / docker）。
+## 本地开发
 
 ```bash
 npm install
-npm run dev          # 或 npm start
+npm run build        # 用 esbuild 把引擎打包成 public/js/obfuscator-worker.js
+npm run build:css    # 用 Tailwind CLI 生成 public/css/tailwind.css
+npm run serve        # python3 -m http.server 8788 --directory public
 ```
 
-控制台会打印彩色 ASCII 启动横幅，随后打开 <http://localhost:3000>。
+打开 <http://localhost:8788>。仓库里已提交构建产物，所以不装 Node 也能直接静态托管。
 
-如需自定义端口 / 限流参数：
+### 测试
 
 ```bash
-cp .env.example .env # 按需修改后重启
+npm test                        # 三语言全部等级：真实跑 node / python3 / bash，比对输出
+node scripts/test-worker-bundle.mjs   # 在 Worker 全局环境里加载打包产物并跑一遍
 ```
 
-## 📡 API 使用示例
+`npm test` 覆盖 Python（light/high × 6 个样本：f-string、类、转义、隐式拼接、关键字参数、match）、
+Shell（base64/high × heredoc、算术、循环）、JavaScript（light/standard/max），
+以及语法错误识别。每个样本都会把混淆产物交给真正的运行时执行，并与原代码输出逐字比对。
 
-### 混淆代码
+## 部署到 Cloudflare Pages
 
-```bash
-curl -X POST http://localhost:3000/api/v1/obfuscate \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: YOUR_API_KEY" \
-  -d '{
-    "language": "javascript",
-    "level": "standard",
-    "code": "function hello() { console.log(\"hi\"); }"
-  }'
+**方式一：连接 Git（推荐）**
+
+1. Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git
+2. 选择 `xhly98/ShadowVeil`，分支 `main`
+3. 构建命令：留空（产物已提交）或 `npm run build`
+4. 输出目录：`public`
+5. Save and Deploy → `https://<project>.pages.dev/`
+
+**方式二：直接上传**
+
+`public/` 里的文件就是成品，拖进 Pages 的 Direct Upload 即可。
+
+没有 Functions、没有 D1/KV/R2 绑定、没有环境变量，免费额度完全够用。
+
+## 目录
+
+```
+public/                     # 静态站点（Pages 输出目录）
+  index.html                # 混淆工作区
+  docs.html                 # 使用文档
+  pricing.html about.html   # 定价 / 关于
+  css/{base,tailwind,custom}.css
+  js/app.js                 # 页面逻辑 + Web Worker 调度
+  js/editor.js              # Monaco / 移动端文本框
+  js/obfuscator-worker.js   # 构建产物：三套引擎 + 依赖（1.6MB）
+  assets/logo.svg favicon.svg
+src/
+  core/index.js             # 统一入口：语言 + 等级 → 混淆结果 + 统计
+  core/javascript.js        # javascript-obfuscator 预设封装
+  core/python/tokenizer.js  # 手写 Python 3 词法分析器
+  core/python/obfuscator.js # 重命名 / 字符串加密 / 数字混淆 / 自解压外壳
+  core/shell.js             # base64 与多层变换
+  core/presets.js           # 等级元数据与 JS 预设
+  core/bytes.js             # 跨运行时的 UTF-8 / Base64
+  browser/worker.js         # Worker 入口（消息协议）
+  styles/app.css            # Tailwind 入口
+build.mjs                   # esbuild 打包脚本
+tailwind.config.mjs
+scripts/                    # 测试与一次性改写脚本
 ```
 
-成功响应：
+## 界面
 
-```json
-{
-  "success": true,
-  "requestId": "5f0c…",
-  "data": {
-    "code": "var _0x…;",
-    "stats": { "originalSize": 1024, "outputSize": 2048, "ratio": 2.0, "duration": 37 }
-  }
-}
-```
+深空霓虹暗色主题（可切亮色）、Monaco 双栏编辑器、JavaScript/Python/Shell 切换、
+等级滑块、`Ctrl/⌘ + Enter` 混淆、复制 / 下载 / 全屏、原始大小 → 输出大小 + 压缩率 + 耗时徽章、
+上传本地文件（≤200KB，只读入编辑器）、内容自动识别语言、URL 记录 `lang` 与 `level`、手机端原生文本框。
 
-失败响应（所有错误均为统一结构，绝不裸 500）：
+## 协议
 
-```json
-{
-  "success": false,
-  "requestId": "5f0c…",
-  "error": { "code": "INVALID_SYNTAX", "message": "unterminated string literal (line 3)" }
-}
-```
-
-### 获取 / 查询 API Key
-
-```bash
-# 邮箱换取 Key（同邮箱幂等）
-curl -X POST http://localhost:3000/api/v1/keys \
-  -H "Content-Type: application/json" \
-  -d '{"email": "you@example.com"}'
-
-# 查询当前 Key 用量
-curl http://localhost:3000/api/v1/keys/me -H "X-API-Key: YOUR_API_KEY"
-
-# 健康检查 / 语言元信息
-curl http://localhost:3000/api/v1/health
-curl http://localhost:3000/api/v1/languages
-```
-
-### 接口一览
-
-| 方法 | 路径 | 说明 | 认证 |
-| --- | --- | --- | --- |
-| POST | `/api/v1/obfuscate` | 混淆代码（code ≤ 200KB） | 可选（无 Key 走匿名限流） |
-| POST | `/api/v1/keys` | 邮箱换取 API Key（5 次/分钟/IP） | — |
-| GET | `/api/v1/keys/me` | 查询当前 Key 的用量 | 需要 |
-| GET | `/api/v1/health` | 健康检查 | — |
-| GET | `/api/v1/languages` | 支持的语言 / 等级 / 默认值 | — |
-
-页面路由：`/`（混淆器）· `/docs`（API 文档）· `/pricing` · `/about`。
-
-## 🔐 限流与配额
-
-| 调用方式 | 每分钟 | 每日 | 超限行为 |
-| --- | --- | --- | --- |
-| 匿名（按 IP） | 10 次 | — | `429` + `Retry-After` |
-| API Key | 100 次 | 5,000 次 | `429` + `Retry-After`；日配额在 UTC 零点重置 |
-
-## 📊 混淆等级说明
-
-### JavaScript（javascript-obfuscator · 三级，默认 `standard`）
-
-| 能力 | light（轻） | standard（中） | max（高） |
-| --- | :-: | :-: | :-: |
-| 压缩 / 标识符十六进制化 | ✅ | ✅ | ✅ |
-| 字符串数组 + base64 编码 | — | ✅ | ✅（rc4） |
-| 控制流扁平化 | — | ✅（阈值 0.5） | ✅（阈值 1） |
-| 死代码注入 | — | — | ✅（0.4） |
-| 字符串拆分 / 数字转表达式 | — | — | ✅ |
-| 自我保护（selfDefending） | — | ✅ | ✅ |
-| 调试保护 / 禁用 console | — | — | ✅ |
-
-API 可用 `options` 覆盖预设：`selfDefending`、`debugProtection`、`controlFlowFlattening`、`deadCodeInjection`、`stringArray`、`identifierNamesGenerator`。
-
-### Python（两级，默认 `high`）
-
-| 等级 | 产物形态 |
-| --- | --- |
-| `light`（轻） | 源码不改写，单层 zlib + base64 自解压外壳：`exec(__import__('zlib').decompress(__import__('base64').b64decode('…')))` —— 任何合法 Python 都能跑，兼容性最好，但 `exec` 换 `print` 即可还原源码 |
-| `high`（高，默认） | 词法级混淆（变量重命名 / 字符串 base64 加密 / 数字混淆 / 注释移除）之后，再套**两层 zlib + base64 自解压外壳** —— 解开外壳后得到的仍是改名加密后的代码 |
-
-运行效果与原代码完全一致，无任何第三方依赖。词法层（`high`）安全保留 shebang、编码声明、docstring、关键字参数、属性访问；`standard`/`max` 等旧等级值自动映射到 `high`。
-
-### Shell（两级，默认 `base64`）
-
-| 等级 | 产物形态 |
-| --- | --- |
-| `base64`（默认） | `echo "<base64>" \| base64 -d \| bash` —— 整段脚本 base64 后管道执行，shebang 保留在首行 |
-| `high` | bashfuscator 风格多层变换：base64 → 字符替换（tr ROT13）→ 八进制转义（`\NNN`）→ 拆分到 `__` / `___` / `____` 变量 → `printf` 还原后经 `tr \| base64 -d \| bash` 执行 |
-
-安全保证：跳过 `$?`/`$!`/`$$`/`$#`/`$@`/`$*`/`$0-$9` 等特殊参数与 `PATH`/`IFS` 等环境变量（编码型混淆不触碰变量名）；混淆前先做引号 / heredoc / 括号平衡扫描，语法错误直接返回友好提示，用户代码从不被执行。
-
-## 🗂 目录结构
-
-```text
-shadowveil/
-├── package.json
-├── .env.example
-├── README.md
-├── scripts/
-│   └── test-engines.mjs        # 引擎自测（语义等价验证）
-├── src/
-│   ├── server.js               # Fastify 启动入口 + 启动横幅
-│   ├── config.js
-│   ├── routes/
-│   │   ├── api.js              # /api/v1 端点
-│   │   └── pages.js            # 页面路由
-│   ├── core/
-│   │   ├── index.js            # 统一调度 obfuscate(code, language, options)
-│   │   ├── javascript.js       # javascript-obfuscator 封装（worker 池）
-│   │   ├── worker-pool.js      # worker_threads 线程池
-│   │   ├── obfuscate-worker.js # worker 入口
-│   │   ├── python/
-│   │   │   ├── tokenizer.js    # Python 词法分析器
-│   │   │   └── obfuscator.js   # 分析 + 变换 + 渲染
-│   │   ├── shell.js            # Shell 混淆器
-│   │   ├── presets.js          # 三档预设与高级选项元数据
-│   │   └── errors.js           # ObfuscationError
-│   ├── middleware/
-│   │   ├── apiKey.js           # Key 校验 + 每日配额
-│   │   ├── rateLimit.js        # @fastify/rate-limit 配置
-│   │   └── errorHandler.js     # 统一结构化错误
-│   ├── db/
-│   │   └── index.js            # better-sqlite3 初始化 + 建表
-│   └── utils/
-│       ├── stats.js
-│       ├── logger.js
-│       └── banner.js           # ASCII 启动横幅
-├── public/
-│   ├── index.html              # 首页 · 在线混淆器
-│   ├── docs.html               # API 文档页
-│   ├── pricing.html            # 定价页
-│   ├── about.html              # 关于页
-│   ├── css/
-│   │   ├── tailwind.css
-│   │   └── custom.css          # 设计变量、玻璃拟态、光晕、动效
-│   ├── js/
-│   │   ├── app.js              # 主逻辑（主题 / 工作区 / 等级）
-│   │   ├── editor.js           # Monaco 封装
-│   │   └── api-docs.js         # 文档页示例与 Key 管理
-│   └── assets/
-│       └── logo.svg
-└── data/
-    └── shadowveil.db           # 首次启动自动创建
-```
-
-## ⚙️ 环境变量
-
-| 变量 | 默认值 | 说明 |
-| --- | --- | --- |
-| `PORT` | `3000` | 监听端口 |
-| `DB_PATH` | `data/shadowveil.db` | SQLite 文件路径 |
-| `ANON_RATE_LIMIT` | `10` | 匿名每分钟请求数（按 IP） |
-| `KEY_RATE_LIMIT` | `100` | Key 每分钟请求数 |
-| `KEY_DAILY_QUOTA` | `5000` | Key 每日请求数 |
-| `KEY_ISSUE_RATE_LIMIT` | `5` | 每分钟可签发的 Key 数（按 IP） |
-| `MAX_CODE_BYTES` | `204800` | 接受的代码体积上限（200KB） |
-| `LOG_LEVEL` | `info` | pino 日志级别 |
-| `NODE_ENV` | `development` | 生产环境设为 `production` |
-
-## 🧪 引擎自测
-
-```bash
-node scripts/test-engines.mjs
-```
-
-覆盖三语言 × 三档混淆：Python / Shell 产物会**真实执行**并与原代码输出逐字节比对，JS 产物经 `node --check` 与执行验证，另含语法错误拒绝用例。
-
-## 🔒 安全与隐私
-
-- 不执行用户代码：Python / Shell 混淆为纯词法变换，无 `eval`、无子进程
-- 源码不落盘：请求体只在内存中处理，数据库仅记录体积与耗时等元数据
-- 所有输入限长 200KB；HTML 输出经转义；Key 使用 `crypto.randomBytes(24).toString('hex')` 生成
-- 每个请求都有 `requestId`（UUID），便于审计与排障
-
-## 📄 License
-
-MIT
+[MIT](LICENSE)，原始版权归 [eooce](https://github.com/eooce/ShadowVeil) 所有。

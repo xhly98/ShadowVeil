@@ -1,4 +1,5 @@
 import { ObfuscationError } from './errors.js';
+import { base64FromText, utf8Bytes } from './bytes.js';
 
 /**
  * Shell obfuscator with two levels:
@@ -20,17 +21,13 @@ const ROT13_TO = 'NOPQRSTUVWXYZABCDEFGHIJKLMnopqrstuvwxyzabcdefghijklm';
  * reset after every command, so the obfuscated names start at `__`. */
 const VAR_NAMES = ['__', '___', '____'];
 
-function base64Of(text) {
-  return Buffer.from(text, 'utf8').toString('base64');
-}
-
 function rot13(text) {
   return text.replace(/[a-zA-Z]/g, (ch) => ROT13_TO[ROT13_FROM.indexOf(ch)]);
 }
 
 function toOctalEscapes(text) {
   let out = '';
-  for (const byte of Buffer.from(text, 'utf8')) {
+  for (const byte of utf8Bytes(text)) {
     out += '\\' + byte.toString(8).padStart(3, '0');
   }
   return out;
@@ -199,12 +196,12 @@ export function assertShellSyntax(source) {
  */
 export async function obfuscateShell(code, mode) {
   // Yield before the CPU-bound transform so queued I/O can proceed.
-  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setTimeout(resolve, 0));
 
   assertShellSyntax(code);
 
   const { shebang, body } = splitShebang(code);
-  const b64 = base64Of(body);
+  const b64 = base64FromText(body);
 
   if (mode !== 'high') {
     // Default level: straight base64 pipe, as `echo "<b64>" | base64 -d | bash`.

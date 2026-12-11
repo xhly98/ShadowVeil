@@ -352,6 +352,56 @@
     $('#stats-bar').hidden = false;
   }
 
+  /* -------------------------------------------------- local engine
+   * 所有混淆都在本机浏览器的 Web Worker 里完成：没有接口请求、不上传源码、
+   * 服务端也不参与，因此既没有请求次数限制，也没有 10ms CPU 限制。
+   */
+
+  var engine = null;
+  var engineSeq = 0;
+  var enginePending = new Map();
+
+  function engineWorker() {
+    if (engine) return engine;
+    engine = new Worker('/js/obfuscator-worker.js');
+    engine.addEventListener('message', function (event) {
+      var msg = event.data || {};
+      if (msg.type === 'ready') return;
+      var entry = enginePending.get(msg.id);
+      if (!entry) return;
+      enginePending.delete(msg.id);
+      entry.resolve(msg);
+    });
+    engine.addEventListener('error', function (event) {
+      var detail = (event && event.message) || '本地混淆引擎加载失败，请刷新页面重试。';
+      SV.toast('error', '引擎加载失败', detail);
+      enginePending.forEach(function (entry) { entry.reject(new Error(detail)); });
+      enginePending.clear();
+      try { engine.terminate(); } catch (err) { /* already gone */ }
+      engine = null;
+    });
+    return engine;
+  }
+
+  function runEngine(payload) {
+    return new Promise(function (resolve, reject) {
+      var w = engineWorker();
+      var id = ++engineSeq;
+      enginePending.set(id, { resolve: resolve, reject: reject });
+      w.postMessage({
+        id: id,
+        language: payload.language,
+        code: payload.code,
+        level: payload.level,
+      });
+    });
+  }
+
+  // 预热：页面空闲时就加载引擎，第一次点击「混淆」不必等 Worker 启动。
+  function warmEngine() {
+    try { engineWorker(); } catch (err) { /* 首次点击时会再次尝试并提示 */ }
+  }
+
   /* -------------------------------------------------------- obfuscate */
 
   SV.requestObfuscate = function () {
@@ -382,31 +432,24 @@
     };
     if (meta.levels.length > 0) payload.level = state.levels[state.lang];
 
-    fetch('/api/v1/obfuscate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
+    runEngine(payload)
       .then(function (res) {
-        return res.json().then(function (body) { return { ok: res.ok, status: res.status, body: body }; });
-      })
-      .then(function (res) {
-        if (res.ok && res.body.success) {
-          showResult(res.body.data);
-          SV.toast('success', '混淆完成', '耗时 ' + res.body.data.stats.duration + ' ms，快复制结果吧。');
+        if (res.ok && res.data) {
+          showResult(res.data);
+          SV.toast('success', '混淆完成', '耗时 ' + res.data.stats.duration + ' ms，快复制结果吧。');
         } else {
-          var err = res.body.error || { code: 'UNKNOWN', message: '未知错误' };
-          if (err.code === 'RATE_LIMITED') {
-            SV.toast('error', '请求太频繁', err.message);
-          } else if (err.code === 'INVALID_SYNTAX') {
+          var err = res.error || { code: 'UNKNOWN', message: '未知错误' };
+          if (err.code === 'INVALID_SYNTAX') {
             SV.toast('error', '语法错误', err.message);
+          } else if (err.code === 'UNSUPPORTED_LANGUAGE') {
+            SV.toast('error', '不支持的语言', err.message);
           } else {
             SV.toast('error', '混淆失败（' + err.code + '）', err.message);
           }
         }
       })
       .catch(function () {
-        SV.toast('error', '网络错误', '无法连接到 ShadowVeil 服务，请稍后重试。');
+        SV.toast('error', '引擎异常', '本地混淆引擎没能完成这次任务，请刷新页面后重试。');
       })
       .finally(function () {
         state.busy = false;
@@ -520,7 +563,7 @@
    * 支持点击上传按钮和直接拖拽到输入区。
    */
 
-  var MAX_FILE_BYTES = 200 * 1024; // 与服务端 200KB 限制一致
+  var MAX_FILE_BYTES = 200 * 1024; // 单文件 200KB 上限，全部在本地处理
 
   function loadFile(file) {
     if (!file) return;
@@ -669,6 +712,12 @@
 
   readUrlState();
   renderSegments();
+
+  if (window.requestIdleCallback) {
+    window.requestIdleCallback(warmEngine, { timeout: 2500 });
+  } else {
+    setTimeout(warmEngine, 800);
+  }
 
   SV.editorReady.then(function () {
     applyLanguage();

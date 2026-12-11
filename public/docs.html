@@ -3,15 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>API 文档 — ShadowVeil</title>
-  <meta name="description" content="ShadowVeil 开放 API 文档：带 API Key 的 RESTful 混淆接口。" />
+  <title>使用文档 — ShadowVeil</title>
+  <meta name="description" content="ShadowVeil 使用文档：三语言混淆等级、快捷键、URL 参数与自部署说明，全部在浏览器本地完成。" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 
-  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
   <script>
     tailwind.config = {
       darkMode: ['class', '[data-theme="dark"]'],
@@ -23,6 +22,7 @@
       },
     };
   </script>
+  <link rel="stylesheet" href="/css/base.css" />
   <link rel="stylesheet" href="/css/tailwind.css" />
   <link rel="stylesheet" href="/css/custom.css" />
 </head>
@@ -42,7 +42,7 @@
       </a>
       <nav class="nav-links" aria-label="主导航">
         <a href="/" class="nav-link">混淆器</a>
-        <a href="/docs" class="nav-link is-active">API 文档</a>
+        <a href="/docs" class="nav-link is-active">使用文档</a>
         <a href="/pricing" class="nav-link">定价</a>
         <a href="/about" class="nav-link">关于</a>
       </nav>
@@ -56,29 +56,35 @@
   </header>
 
   <main class="relative z-10 mx-auto w-full max-w-[1400px] px-4 sm:px-6 lg:px-8">
-    <section id="api-docs" class="api-docs" aria-labelledby="api-docs-title">
-      <h1 id="api-docs-title" class="section-title"><span class="gradient-text">开放 API</span></h1>
-      <p class="section-sub">所有功能都可通过 RESTful 接口调用。匿名每分钟 10 次，注册 Key 后每分钟 100 次、每日 5000 次。</p>
+    <section id="usage-docs" class="api-docs" aria-labelledby="usage-docs-title">
+      <h1 id="usage-docs-title" class="section-title">使用<span class="gradient-text">文档</span></h1>
+      <p class="section-sub">全部混淆都在你的浏览器里完成：源码不上传、不落盘，也没有接口需要调用。</p>
 
       <div class="docs-layout">
         <nav class="docs-nav" aria-label="文档目录">
+          <a href="#doc-local" class="docs-nav-link">纯本地运行</a>
           <a href="#doc-levels" class="docs-nav-link">语言与等级</a>
-          <a href="#doc-auth" class="docs-nav-link">认证与限流</a>
-          <a href="#doc-obfuscate" class="docs-nav-link">POST /obfuscate</a>
-          <a href="#doc-keys" class="docs-nav-link">POST /keys</a>
-          <a href="#doc-keys-me" class="docs-nav-link">GET /keys/me</a>
-          <a href="#doc-other" class="docs-nav-link">健康检查与元信息</a>
-          <a href="#doc-keycard" class="docs-nav-link">获取我的 API Key</a>
+          <a href="#doc-usage" class="docs-nav-link">操作与快捷键</a>
+          <a href="#doc-url" class="docs-nav-link">用 URL 分享配置</a>
+          <a href="#doc-host" class="docs-nav-link">自部署</a>
+          <a href="#doc-credit" class="docs-nav-link">来源与协议</a>
         </nav>
 
         <div class="docs-content">
+          <article id="doc-local" class="doc-block glass-card">
+            <h3>纯本地运行</h3>
+            <p>三套引擎（javascript-obfuscator、Python 词法混淆器、Shell 编码器）被打包进一个 Web Worker 文件 <code>/js/obfuscator-worker.js</code>。点「混淆」时，浏览器把这个文件加载到独立线程，在你的内存里完成文本变换：没有 POST 请求，也没有任何请求体带着你的代码离开这台设备。</p>
+            <p class="doc-note">所以这里没有调用次数限制，也不受服务端 CPU 时间约束；速度只取决于本机性能 —— 很长的代码在高档位下可能花几百毫秒到几秒；期间页面不会卡住，因为计算不在主线程。</p>
+            <p class="doc-note">想验证的话：打开 DevTools 的 Network 面板再点一次混淆，除了首次加载 Worker 文件本身，不会出现新的请求；断开网络后刷新页面（浏览器缓存已就绪时）依然可以混淆。</p>
+          </article>
+
           <article id="doc-levels" class="doc-block glass-card">
-            <h3>语言与混淆等级</h3>
+            <h3>语言与等级</h3>
             <div class="doc-table-wrap">
               <table>
                 <thead><tr><th>语言</th><th>等级</th><th>说明</th></tr></thead>
                 <tbody>
-                  <tr><td>JavaScript</td><td><code>light</code> / <code>standard</code>（默认） / <code>max</code></td><td>参考 js-obfuscator 在线预设：轻 = 压缩与十六进制标识符；中 = 字符串加密 + 控制流扁平化；高 = 全量混淆（性能开销大）</td></tr>
+                  <tr><td>JavaScript</td><td><code>light</code> / <code>standard</code>（默认） / <code>max</code></td><td>参考 js-obfuscator 在线预设：轻 = 压缩与十六进制标识符；中 = 字符串加密 + 控制流扁平化；高 = 全量混淆（性能开销大，会关闭 console 输出）</td></tr>
                   <tr><td>Python</td><td><code>light</code>（轻） / <code>high</code>（默认）</td><td>轻 = 仅压缩打包（zlib + base64 自解压外壳，源码不改写，兼容性最好）；高 = 词法混淆（重命名 / 字符串加密 / 数字混淆）+ 多层自解压外壳</td></tr>
                   <tr><td>Shell</td><td><code>base64</code>（默认） / <code>high</code></td><td>默认 = base64 经 <code>base64 -d | bash</code> 执行；高 = bashfuscator 风格多层变换（base64 + 字符替换 + 八进制 printf + 变量拼接）</td></tr>
                 </tbody>
@@ -87,119 +93,51 @@
             <p class="doc-note">Shell 兼容旧等级值：<code>light</code>/<code>standard</code> → <code>base64</code>，<code>max</code> → <code>high</code>。Python 兼容旧等级值：<code>standard</code>/<code>max</code> → <code>high</code>。</p>
           </article>
 
-          <article id="doc-auth" class="doc-block glass-card">
-            <h3>认证与限流</h3>
-            <p>调用混淆接口时携带 <code>X-API-Key</code> 请求头。没有 Key 时按 IP 匿名限流（10 次/分钟）。</p>
+          <article id="doc-usage" class="doc-block glass-card">
+            <h3>操作与快捷键</h3>
             <div class="doc-table-wrap">
               <table>
-                <thead><tr><th>调用方式</th><th>每分钟</th><th>每日</th></tr></thead>
+                <thead><tr><th>操作</th><th>怎么做</th></tr></thead>
                 <tbody>
-                  <tr><td>匿名（无 Key）</td><td>10 次</td><td>—</td></tr>
-                  <tr><td>API Key</td><td>100 次</td><td>5,000 次</td></tr>
+                  <tr><td>混淆</td><td><code>Ctrl</code> / <code>⌘</code> + <code>Enter</code>，或点右上角「混淆」</td></tr>
+                  <tr><td>载入本地文件</td><td>「上传」或把 <code>.js</code> / <code>.py</code> / <code>.sh</code> 拖进左侧编辑区（≤ 200KB，只读入编辑器，不会上传）</td></tr>
+                  <tr><td>示例</td><td>「示例」载入当前语言的示例代码</td></tr>
+                  <tr><td>结果</td><td>右侧可「复制」「下载」「全屏」；底部徽章显示原始大小 → 输出大小、压缩率与耗时</td></tr>
+                  <tr><td>语言识别</td><td>粘贴的内容明显是另一门语言时（shebang 优先）会自动切换，并提示一次</td></tr>
+                  <tr><td>手机</td><td>编辑器换成原生文本框，用顶部「输入 / 输出」切换两侧</td></tr>
                 </tbody>
               </table>
             </div>
-            <p class="doc-note">超限时返回 <code>429</code> 与 <code>Retry-After</code> 响应头；所有错误都返回统一结构 <code>{ success, requestId, error: { code, message } }</code>。</p>
           </article>
 
-          <article id="doc-obfuscate" class="doc-block glass-card">
-            <h3><span class="method-pill post">POST</span> /api/v1/obfuscate</h3>
-            <p>混淆一段源代码。Body 为 JSON：<code>language</code>（javascript | python | shell）、<code>code</code>（1 ~ 200KB）、<code>level</code>（可选，见上表）、<code>options</code>（可选，仅 JavaScript 生效的高级开关）。</p>
-            <div class="code-example" data-endpoint="obfuscate">
-              <div class="example-tabs" role="tablist" aria-label="示例语言">
-                <button class="example-tab is-active" role="tab" aria-selected="true" data-example="curl" type="button">cURL</button>
-                <button class="example-tab" role="tab" aria-selected="false" data-example="node" type="button">Node.js</button>
-                <button class="example-tab" role="tab" aria-selected="false" data-example="python" type="button">Python</button>
-                <button class="mini-btn example-copy" type="button" aria-label="复制示例代码">复制</button>
-              </div>
-              <pre class="code-block"><code data-example="curl" data-include-key="false">curl -X POST http://localhost:3000/api/v1/obfuscate \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: YOUR_API_KEY" \
-  -d '{
-    "language": "javascript",
-    "level": "standard",
-    "code": "function hello() { console.log(\"hi\"); }"
-  }'</code><code data-example="node" data-include-key="false" hidden>const res = await fetch("http://localhost:3000/api/v1/obfuscate", {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-    "X-API-Key": process.env.SHADOWVEIL_KEY,
-  },
-  body: JSON.stringify({
-    language: "shell",      // javascript | python | shell
-    level: "high",          // 见「语言与等级」
-    code: 'echo "hello"',
-  }),
-});
-const { data } = await res.json();
-console.log(data.code);   // 混淆结果
-console.log(data.stats);  // { originalSize, outputSize, ratio, duration }</code><code data-example="python" data-include-key="false" hidden>import os
-import requests
-
-resp = requests.post(
-    "http://localhost:3000/api/v1/obfuscate",
-    headers={"X-API-Key": os.environ["SHADOWVEIL_KEY"]},
-    json={
-        "language": "python",   # level 可选：light 仅压缩 / high 词法混淆（默认）
-        "code": "def greet(name):\n    print(f'hello {name}')\n",
-    },
-)
-payload = resp.json()
-print(payload["data"]["code"])
-print(payload["data"]["stats"]["duration"], "ms")</code></pre>
-            </div>
-            <p class="doc-note">成功响应：<code>{ "success": true, "requestId": "…", "data": { "code": "…", "stats": { "originalSize": 1024, "outputSize": 2048, "ratio": 2.0, "duration": 37 } } }</code></p>
-          </article>
-
-          <article id="doc-keys" class="doc-block glass-card">
-            <h3><span class="method-pill post">POST</span> /api/v1/keys</h3>
-            <p>用邮箱换取 API Key（每分钟最多 5 次）。同一邮箱重复调用返回同一个 Key。</p>
+          <article id="doc-url" class="doc-block glass-card">
+            <h3>用 URL 分享配置</h3>
+            <p>语言和等级会写进地址栏，复制链接就能把同一套设置发给别人（代码本身不会进 URL）：</p>
             <div class="code-example">
-              <pre class="code-block"><code>curl -X POST http://localhost:3000/api/v1/keys \
-  -H "Content-Type: application/json" \
-  -d '{"email": "you@example.com"}'
-
-# → { "success": true, "data": { "key": "sv_…", "dailyQuota": 5000, "perMinute": 100 } }</code></pre>
+              <pre class="code-block"><code>https://shadowveil.pages.dev/?lang=python&amp;level=high
+https://shadowveil.pages.dev/?lang=javascript&amp;level=max
+https://shadowveil.pages.dev/?lang=shell&amp;level=base64</code></pre>
             </div>
+            <p class="doc-note">可选值：<code>lang</code> = <code>javascript</code> | <code>python</code> | <code>shell</code>；<code>level</code> 见上一节。</p>
           </article>
 
-          <article id="doc-keys-me" class="doc-block glass-card">
-            <h3><span class="method-pill get">GET</span> /api/v1/keys/me</h3>
-            <p>查询当前 Key 的用量：今日 / 累计调用次数、剩余配额。</p>
+          <article id="doc-host" class="doc-block glass-card">
+            <h3>自部署</h3>
+            <p>整个站点只有静态文件，构建产物已经提交在仓库里；想改动引擎再重新打包即可：</p>
             <div class="code-example">
-              <pre class="code-block"><code>curl http://localhost:3000/api/v1/keys/me \
-  -H "X-API-Key: YOUR_API_KEY"</code></pre>
+              <pre class="code-block"><code>git clone https://github.com/xhly98/ShadowVeil.git
+cd ShadowVeil
+npm install
+npm run build      # 打包引擎到 public/js/obfuscator-worker.js
+npm run test       # 用 node / python3 / bash 实测三语言产物
+npx serve public   # 或 python3 -m http.server 8788 --directory public</code></pre>
             </div>
+            <p class="doc-note">托管到 Cloudflare Pages：构建命令留空（或 <code>npm run build</code>），输出目录填 <code>public</code>。没有 Functions、没有数据库、没有环境变量，免费额度足够。</p>
           </article>
 
-          <article id="doc-other" class="doc-block glass-card">
-            <h3>健康检查与元信息</h3>
-            <p><code>GET /api/v1/health</code> 返回服务状态与版本；<code>GET /api/v1/languages</code> 返回支持的语言、各语言的等级与默认值。</p>
-          </article>
-
-          <article id="doc-keycard" class="doc-block key-card glass-card">
-            <h3>获取我的 API Key</h3>
-            <p>输入邮箱即刻生成，无需注册。请妥善保管，Key 即身份。</p>
-            <form id="key-form" class="key-form">
-              <label for="key-email" class="sr-only">邮箱地址</label>
-              <input id="key-email" name="email" type="email" required placeholder="you@example.com" autocomplete="email" class="key-input" />
-              <button id="key-submit" type="submit" class="primary-btn small">
-                <span class="btn-text">生成 Key</span>
-              </button>
-            </form>
-            <div id="key-result" class="key-result" hidden>
-              <div class="key-row">
-                <code id="key-value" class="key-value">—</code>
-                <button id="key-reveal" class="icon-btn" type="button" aria-label="显示或隐藏 Key" aria-pressed="false">
-                  <svg class="icon-eye" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                  <svg class="icon-eye-off" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" hidden><path d="M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17.4 17.4 0 0 1-2.9 3.9M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7c1.6 0 3-.4 4.3-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
-                </button>
-                <button id="key-copy" class="icon-btn" type="button" aria-label="复制 Key">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
-                </button>
-              </div>
-              <p class="key-meta" id="key-meta"></p>
-            </div>
+          <article id="doc-credit" class="doc-block glass-card">
+            <h3>来源与协议</h3>
+            <p>界面与三套引擎来自 <a href="https://github.com/eooce/ShadowVeil" target="_blank" rel="noopener noreferrer">eooce/ShadowVeil</a>（MIT 协议），保留原作者署名。本版本把 Fastify 服务端、SQLite、Worker 线程池与 API Key 体系全部去掉，改为浏览器端 Web Worker + 静态托管：Python 的 <code>zlib</code> 换成 <code>pako</code>、Shell 的 <code>Buffer</code> 换成 <code>TextEncoder</code> + Base64，产物字节与原版一致。</p>
           </article>
         </div>
       </div>
@@ -209,8 +147,8 @@ print(payload["data"]["stats"]["duration"], "ms")</code></pre>
       <p>© 2026 ShadowVeil · 让代码隐入暗影</p>
       <nav aria-label="页脚链接">
         <a href="/">混淆器</a>
-        <a href="/docs">API 文档</a>
-        <a href="https://github.com/eooce/ShadowVeil" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="/docs">使用文档</a>
+        <a href="https://github.com/xhly98/ShadowVeil" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </footer>
   </main>
@@ -218,6 +156,5 @@ print(payload["data"]["stats"]["duration"], "ms")</code></pre>
   <div id="toast-container" class="toast-container" role="status" aria-live="polite"></div>
 
   <script src="/js/app.js"></script>
-  <script src="/js/api-docs.js"></script>
 </body>
 </html>

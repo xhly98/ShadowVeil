@@ -8,7 +8,8 @@ import { ObfuscationError } from './errors.js';
 export { ObfuscationError };
 
 /**
- * Unified obfuscation entry point.
+ * Unified obfuscation entry point — platform neutral (Node harness and the
+ * browser Web Worker both call this).
  *
  * Levels: JavaScript uses light|standard|max (default standard); Python
  * uses light (compress-only shell) | high (lexical + shells, default);
@@ -17,8 +18,8 @@ export { ObfuscationError };
  *
  * @param {string} code source code to obfuscate
  * @param {'javascript'|'python'|'shell'} language
- * @param {string|undefined} level raw level from the request
- * @param {Record<string, unknown>} [options] advanced options (javascript API only)
+ * @param {string|undefined} level raw level
+ * @param {Record<string, unknown>} [options] advanced options (JavaScript only)
  * @returns {Promise<{code: string, stats: {originalSize: number, outputSize: number, ratio: number, duration: number}}>}
  * @throws {ObfuscationError} with a machine readable `code` on failure
  */

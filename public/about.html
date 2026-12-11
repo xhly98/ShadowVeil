@@ -11,7 +11,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 
-  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
   <script>
     tailwind.config = {
       darkMode: ['class', '[data-theme="dark"]'],
@@ -23,6 +22,7 @@
       },
     };
   </script>
+  <link rel="stylesheet" href="/css/base.css" />
   <link rel="stylesheet" href="/css/tailwind.css" />
   <link rel="stylesheet" href="/css/custom.css" />
 </head>
@@ -42,7 +42,7 @@
       </a>
       <nav class="nav-links" aria-label="主导航">
         <a href="/" class="nav-link">混淆器</a>
-        <a href="/docs" class="nav-link">API 文档</a>
+        <a href="/docs" class="nav-link">使用文档</a>
         <a href="/pricing" class="nav-link">定价</a>
         <a href="/about" class="nav-link is-active">关于</a>
       </nav>
@@ -60,7 +60,7 @@
       <h1 id="about-title" class="section-title">关于</h1>
 
       <div class="glass-card about-card">
-        <p><strong>ShadowVeil</strong> 是一个开源的在线代码混淆平台：JavaScript 基于 javascript-obfuscator（与 js-obfuscator 等在线工具同源），Python 与 Shell 由自研引擎驱动 —— 只做词法与编码级变换，绝不执行你的代码。混淆在服务端瞬时完成，源码不落盘、不外发。</p>
+        <p><strong>ShadowVeil</strong> 是一个开源的在线代码混淆平台：JavaScript 基于 javascript-obfuscator（与 js-obfuscator 等在线工具同源），Python 与 Shell 由自研引擎驱动 —— 只做词法与编码级变换，绝不执行你的代码。混淆在浏览器的一个 Web Worker 里完成，源码从头到尾没有离开这台设备，也没有服务端可以记录它。</p>
       </div>
 
       <div class="about-grid">
@@ -70,11 +70,11 @@
         </div>
         <div class="glass-card about-card">
           <h3 class="about-h">安全边界</h3>
-          <p>混淆过程纯文本变换，无 eval、无子进程执行用户代码；数据库只记录体积与耗时等元数据；每个请求都有 requestId 便于审计。</p>
+          <p>纯本地：没有接口请求，没有数据库，没有日志。混淆是纯文本变换，不执行你的代码；关掉网络也照样能用。</p>
         </div>
         <div class="glass-card about-card">
-          <h3 class="about-h">开放生态</h3>
-          <p>所有能力都通过 RESTful API 开放，带 Key 即可程序化调用；配置可写入 URL 分享，团队协作零成本。</p>
+          <h3 class="about-h">开源与来源</h3>
+          <p>本项目 fork 自 <a href="https://github.com/eooce/ShadowVeil" target="_blank" rel="noopener noreferrer">eooce/ShadowVeil</a>（MIT 协议），保留原作者署名与界面风格，去掉了 Node 服务端、SQLite 与 API Key 体系，改为纯静态托管；语言与等级可写入 URL 分享，团队协作零成本。</p>
         </div>
       </div>
     </section>
@@ -83,8 +83,8 @@
       <p>© 2026 ShadowVeil · 让代码隐入暗影</p>
       <nav aria-label="页脚链接">
         <a href="/">混淆器</a>
-        <a href="/docs">API 文档</a>
-        <a href="https://github.com/eooce/ShadowVeil" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="/docs">使用文档</a>
+        <a href="https://github.com/xhly98/ShadowVeil" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </footer>
   </main>

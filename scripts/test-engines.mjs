@@ -153,8 +153,29 @@ function fibonacci(n) {
   }
   return b;
 }
-const secret = "hunter2";
-console.log(fibonacci(10), secret);
+class Vault {
+  constructor(key, retries = 3) {
+    this.key = key;
+    this.retries = retries;
+  }
+  unlock(token) {
+    return token === this.key ? \`unlocked \${this.retries}\` : null;
+  }
+}
+const secret = "hunter2-\u4e2d\u6587";
+const vault = new Vault(secret);
+const data = { list: [3, 1, 2].map((x) => x * 2), total: [1, 2, 3].reduce((a, b) => a + b, 0) };
+const result = {
+  fib: fibonacci(12),
+  unlocked: vault.unlock(secret),
+  locked: vault.unlock("nope"),
+  data,
+  unicode: "\u6697\u5f71",
+};
+// process.stdout.write keeps the result visible even when the max preset
+// disables console output; console.log is used as well for the lighter levels.
+process.stdout.write(JSON.stringify(result) + "\\n");
+console.log("done", result.fib);
 `;
 
 function writeTemp(name, content) {
@@ -240,7 +261,16 @@ for (const level of ['light', 'standard', 'max']) {
     execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });
     const orig = execFileSync(process.execPath, ['-e', jsSample], { encoding: 'utf8' });
     const got = execFileSync(process.execPath, [file], { encoding: 'utf8' });
-    if (orig !== got) throw new Error(`stdout mismatch\n--- expected ---\n${orig}--- got ---\n${got}`);
+    // The computed result (first stdout line) must match exactly.
+    const want = orig.split('\n')[0];
+    const have = got.split('\n')[0];
+    if (want !== have) throw new Error(`result mismatch\n--- expected ---\n${want}\n--- got ---\n${have}\n--- code ---\n${code}`);
+    // `max` turns on disableConsoleOutput by design, so console lines are
+    // expected to disappear there; lighter levels keep the whole output.
+    if (level !== 'max' && orig !== got) {
+      throw new Error(`stdout mismatch\n--- expected ---\n${orig}--- got ---\n${got}`);
+    }
+    if (level === 'max' && !have.startsWith('{')) throw new Error('max level produced no result');
   });
 }
 

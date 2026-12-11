@@ -4,14 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>定价 — ShadowVeil</title>
-  <meta name="description" content="ShadowVeil 定价：当前阶段全部功能免费，Pro 即将到来。" />
+  <meta name="description" content="ShadowVeil 定价：全部功能免费，无需注册，混淆在本机浏览器完成。" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 
-  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
   <script>
     tailwind.config = {
       darkMode: ['class', '[data-theme="dark"]'],
@@ -23,6 +22,7 @@
       },
     };
   </script>
+  <link rel="stylesheet" href="/css/base.css" />
   <link rel="stylesheet" href="/css/tailwind.css" />
   <link rel="stylesheet" href="/css/custom.css" />
 </head>
@@ -42,7 +42,7 @@
       </a>
       <nav class="nav-links" aria-label="主导航">
         <a href="/" class="nav-link">混淆器</a>
-        <a href="/docs" class="nav-link">API 文档</a>
+        <a href="/docs" class="nav-link">使用文档</a>
         <a href="/pricing" class="nav-link is-active">定价</a>
         <a href="/about" class="nav-link">关于</a>
       </nav>
@@ -58,7 +58,7 @@
   <main class="relative z-10 mx-auto w-full max-w-[1400px] px-4 sm:px-6 lg:px-8">
     <section class="pricing" aria-labelledby="pricing-title">
       <h1 id="pricing-title" class="section-title">定价</h1>
-      <p class="section-sub">当前阶段全部功能免费开放。以下为规划中的方案预览。</p>
+      <p class="section-sub">永久免费，无需注册和 API Key —— 混淆在你的浏览器里跑，服务端不承担任何计算。</p>
 
       <div class="pricing-grid">
         <div class="glass-card pricing-card">
@@ -66,22 +66,24 @@
           <div class="pricing-price"><span class="gradient-text">¥0</span><span class="pricing-period">/ 永久</span></div>
           <ul class="pricing-list">
             <li>网页端无限次在线混淆</li>
-            <li>匿名 API：10 次 / 分钟</li>
-            <li>JavaScript · Python · Shell</li>
+            <li>源码不上传，本地浏览器完成</li>
+            <li>JavaScript · Python · Shell 三语言</li>
+            <li>上传文件、复制、下载结果</li>
           </ul>
           <a href="/" class="mini-btn pricing-btn">开始使用</a>
         </div>
 
         <div class="glass-card pricing-card is-featured">
-          <span class="pricing-tag">Coming soon</span>
-          <h3>Pro</h3>
-          <div class="pricing-price"><span class="gradient-text">待定</span></div>
+          <span class="pricing-tag">开源</span>
+          <h3>Self-host</h3>
+          <div class="pricing-price"><span class="gradient-text">自由</span></div>
           <ul class="pricing-list">
-            <li>更高 API 配额（100 次 / 分钟）</li>
-            <li>批量混淆与优先队列</li>
-            <li>私有化部署支持</li>
+            <li>MIT 协议，代码全部公开</li>
+            <li>一条命令构建，静态托管即可上线</li>
+            <li>Cloudflare Pages / 任意静态站点</li>
+            <li>无需数据库、无需密钥</li>
           </ul>
-          <a href="/docs" class="mini-btn pricing-btn">查看 API</a>
+          <a href="/docs" class="mini-btn pricing-btn">部署说明</a>
         </div>
       </div>
     </section>
@@ -90,8 +92,8 @@
       <p>© 2026 ShadowVeil · 让代码隐入暗影</p>
       <nav aria-label="页脚链接">
         <a href="/">混淆器</a>
-        <a href="/docs">API 文档</a>
-        <a href="https://github.com/eooce/ShadowVeil" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="/docs">使用文档</a>
+        <a href="https://github.com/xhly98/ShadowVeil" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </footer>
   </main>

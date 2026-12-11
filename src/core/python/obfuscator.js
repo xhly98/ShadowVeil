@@ -1,5 +1,6 @@
-import zlib from 'node:zlib';
+import { deflate } from 'pako';
 import { tokenizePython, PY_KEYWORDS, PY_SOFT_KEYWORDS, PY_BUILTINS } from './tokenizer.js';
+import { base64FromBytes, utf8Bytes } from '../bytes.js';
 import { ObfuscationError } from '../errors.js';
 
 const OPERATOR_ASSIGN = new Set(['+=', '-=', '*=', '/=', '//=', '%=', '@=', '&=', '|=', '^=', '>>=', '<<=', '**=']);
@@ -498,9 +499,9 @@ function encryptStringToken(t, decoderName, bytesDecoderName) {
   if (!decoded) return null;
   if (t.isBytes) {
     const bytes = bytesFromText(decoded.text);
-    return { code: `${bytesDecoderName}('${Buffer.from(bytes).toString('base64')}')`, kind: 'bytes' };
+    return { code: `${bytesDecoderName}('${base64FromBytes(bytes)}')`, kind: 'bytes' };
   }
-  return { code: `${decoderName}('${Buffer.from(new TextEncoder().encode(decoded.text)).toString('base64')}')`, kind: 'str' };
+  return { code: `${decoderName}('${base64FromBytes(utf8Bytes(decoded.text))}')`, kind: 'str' };
 }
 
 /**
@@ -546,10 +547,10 @@ function mergeStringConcatenations(tokens, decoderName, bytesDecoderName) {
       if (parts.length > 0) {
         const text = parts.join('');
         if (head.isBytes) {
-          head.value = `${bytesDecoderName}('${Buffer.from(bytesFromText(text)).toString('base64')}')`;
+          head.value = `${bytesDecoderName}('${base64FromBytes(bytesFromText(text))}')`;
           encryptedBytes++;
         } else {
-          head.value = `${decoderName}('${Buffer.from(new TextEncoder().encode(text)).toString('base64')}')`;
+          head.value = `${decoderName}('${base64FromBytes(utf8Bytes(text))}')`;
           encryptedStr++;
         }
         head.type = 'OP'; // already the final replacement; the main pass skips it
@@ -589,7 +590,7 @@ function obfuscateInt(value) {
  */
 export async function obfuscatePython(code, level, options = {}) {
   // Yield once so queued I/O can proceed before the CPU-bound transform.
-  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setTimeout(resolve, 0));
 
   const flags = {
     renameVariables: options.renameVariables ?? true,
@@ -732,7 +733,7 @@ export { ObfuscationError };
  * Python 3 interpreter without extra dependencies.
  */
 function wrapLayer(source) {
-  const compressed = zlib.deflateSync(Buffer.from(source, 'utf8'), { level: 9 }).toString('base64');
+  const compressed = base64FromBytes(deflate(utf8Bytes(source), { level: 9 }));
   return `exec(__import__('zlib').decompress(__import__('base64').b64decode('${compressed}')))`;
 }
 
@@ -760,7 +761,7 @@ function extractHeader(code) {
  */
 export async function obfuscatePythonWrap(code) {
   // Yield once so queued I/O can proceed before the CPU-bound transform.
-  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setTimeout(resolve, 0));
   const payload = wrapLayer(code);
   const { shebang, coding } = extractHeader(code);
   return [shebang, coding, payload].filter(Boolean).join('\n') + '\n';
